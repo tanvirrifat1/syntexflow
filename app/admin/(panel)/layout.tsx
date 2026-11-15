@@ -13,7 +13,7 @@ export const instant = false;
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   await requireAdmin();
   const [inq, apps] = await Promise.all([inquiriesStore.list(), applicationsStore.list()]);
-  const unread = inq.filter((i) => !i.read).length + apps.filter((i) => !i.read).length;
+  const unread = { contacts: inq.filter((i) => !i.read).length, applications: apps.filter((i) => !i.read).length };
 
   return (
     <div className="min-h-screen bg-[#f8fafc] lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">

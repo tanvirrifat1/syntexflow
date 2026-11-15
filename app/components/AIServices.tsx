@@ -103,7 +103,7 @@ export default function AIServices() {
                 </div>
                 <p className="pb-4 pt-2 text-sm leading-[22.75px] text-[#45556c]">{c.body}</p>
               </div>
-              <Link href="/#services" className="relative flex items-center justify-between pt-6">
+              <Link href="/services" className="relative flex items-center justify-between pt-6">
                 <span className="text-xs font-medium leading-4 text-[#64748b]">Click to explore architecture</span>
                 <Icon src="ai/chevron.svg" size={14} />
               </Link>

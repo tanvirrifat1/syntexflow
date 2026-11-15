@@ -1,20 +1,18 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import type { Document } from "mongodb";
 import { jobs as seedJobs, type Job } from "../data/jobs";
 import { posts as seedPosts, type Post } from "../data/posts";
 import { projects as seedProjects, type Project } from "../data/projects";
+import { team as seedTeam, type Member } from "../data/team";
 import { defaultSettings, type Settings } from "../data/settings";
+import { db } from "./db";
 
 /**
- * File-backed content store (JSON files in ./.data). Fine for a single-server deployment (VPS / Docker with a
- * volume). On serverless hosts with a read-only or ephemeral disk, swap this module for a real database -
- * everything else talks to the functions exported here.
+ * MongoDB-backed content store. Collections (all prefixed sf_ so they never clash with other apps in the same database): projects, posts, jobs, settings, inquiries, applications,
+ * subscribers, meta. The first time projects/posts/jobs are read, the built-in sample content is inserted once
+ * (tracked in `meta`), so deleting everything in the dashboard never brings the samples back.
  */
-export const DATA_DIR = path.join(process.cwd(), ".data");
-export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
-
 export type Inquiry = {
   id: string;
   createdAt: string;
@@ -39,86 +37,115 @@ export type Application = {
 };
 export type Subscriber = { id: string; createdAt: string; email: string };
 
-const file = (name: string) => path.join(DATA_DIR, `${name}.json`);
+const col = async (name: string) => (await db()).collection<Document>(`sf_${name}`);
+const clean = <T>(doc: Document | null): T | undefined => {
+  if (!doc) return undefined;
+  const { _id, _ord, ...rest } = doc;
+  void _id;
+  void _ord;
+  return rest as T;
+};
 
-async function readJson<T>(name: string, seed: () => T): Promise<T> {
-  try {
-    return JSON.parse(await fs.readFile(file(name), "utf8")) as T;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return seed();
-    throw e;
+// ---------------------------------------------------------------------------------------------------------------
+// content collections keyed by slug (projects / posts / jobs)
+// ---------------------------------------------------------------------------------------------------------------
+const seeding = new Map<string, Promise<void>>();
+function ensureSeeded<T extends { slug: string }>(name: string, seed: T[]) {
+  if (!seeding.has(name)) {
+    const run = (async () => {
+      const meta = await col("meta");
+      // upsert is atomic: exactly one process/request wins the right to insert the samples
+      const res = await meta.updateOne({ _id: `seeded:${name}` as never }, { $setOnInsert: { at: new Date() } }, { upsert: true });
+      if (res.upsertedCount === 1 && seed.length) {
+        await (await col(name)).insertMany(seed.map((s, i) => ({ ...s, _ord: i }) as Document), { ordered: false }).catch(() => {});
+      }
+    })().catch((e) => {
+      seeding.delete(name);
+      throw e;
+    });
+    seeding.set(name, run);
   }
+  return seeding.get(name)!;
 }
 
-// Serialise read-modify-write cycles so concurrent submissions can't overwrite each other.
-let chain: Promise<unknown> = Promise.resolve();
-function mutate<T, R>(name: string, seed: () => T, fn: (data: T) => R | Promise<R>): Promise<R> {
-  const run = chain.then(async () => {
-    const data = await readJson(name, seed);
-    const result = await fn(data);
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    const tmp = `${file(name)}.${randomUUID()}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(data, null, 2), "utf8");
-    await fs.rename(tmp, file(name));
-    return result;
-  });
-  chain = run.catch(() => undefined);
-  return run;
-}
-
-function keyed<T extends { slug: string }>(name: string, seed: () => T[]) {
+function keyed<T extends { slug: string }>(name: string, seed: T[]) {
   return {
-    list: () => readJson<T[]>(name, seed),
-    async get(slug: string) {
-      return (await readJson<T[]>(name, seed)).find((x) => x.slug === slug);
+    async list(): Promise<T[]> {
+      await ensureSeeded(name, seed);
+      const docs = await (await col(name)).find().sort({ _ord: 1 }).toArray();
+      return docs.map((d) => clean<T>(d)!);
     },
-    /** Insert (new) or replace (existing slug). New items go to the top. */
-    save: (item: T) =>
-      mutate(name, seed, (all: T[]) => {
-        const i = all.findIndex((x) => x.slug === item.slug);
-        if (i >= 0) all[i] = item;
-        else all.unshift(item);
-      }),
-    remove: (slug: string) =>
-      mutate(name, seed, (all: T[]) => {
-        const i = all.findIndex((x) => x.slug === slug);
-        if (i >= 0) all.splice(i, 1);
-      }),
+    async get(slug: string): Promise<T | undefined> {
+      await ensureSeeded(name, seed);
+      return clean<T>(await (await col(name)).findOne({ slug }));
+    },
+    /** Insert (new) or replace (existing slug). New items go to the top unless an explicit `ord` is given. */
+    async save(item: T, ord?: number) {
+      await ensureSeeded(name, seed);
+      await (await col(name)).updateOne(
+        { slug: item.slug },
+        ord === undefined
+          ? { $set: { ...item }, $setOnInsert: { _ord: -Date.now() } }
+          : { $set: { ...item, _ord: ord } },
+        { upsert: true },
+      );
+    },
+    async remove(slug: string) {
+      await ensureSeeded(name, seed);
+      await (await col(name)).deleteOne({ slug });
+    },
   };
 }
 
-export const projectsStore = keyed<Project>("projects", () => seedProjects);
-export const postsStore = keyed<Post>("posts", () => seedPosts);
-export const jobsStore = keyed<Job>("jobs", () => seedJobs);
+export const projectsStore = keyed<Project>("projects", seedProjects);
+export const postsStore = keyed<Post>("posts", seedPosts);
+export const jobsStore = keyed<Job>("jobs", seedJobs);
+const teamBase = keyed<Member>("team", seedTeam);
+/** Team members are always shown by their explicit position, not by insertion time. */
+export const teamStore = { ...teamBase, list: async () => (await teamBase.list()).sort((a, b) => a.order - b.order) };
 
+// ---------------------------------------------------------------------------------------------------------------
+// settings (single document)
+// ---------------------------------------------------------------------------------------------------------------
 export async function getSettings(): Promise<Settings> {
-  return { ...defaultSettings, ...(await readJson<Partial<Settings>>("settings", () => ({}))) };
+  const doc = await (await col("settings")).findOne({ _id: "site" as never });
+  const { _id, ...rest } = doc ?? {};
+  void _id;
+  return { ...defaultSettings, ...(rest as Partial<Settings>) };
 }
-export function saveSettings(s: Settings) {
-  return mutate<Settings, void>("settings", () => ({ ...defaultSettings }), (data) => {
-    Object.assign(data, s);
-  });
+export async function saveSettings(s: Settings) {
+  await (await col("settings")).updateOne({ _id: "site" as never }, { $set: { ...s } }, { upsert: true });
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// inbox collections
+// ---------------------------------------------------------------------------------------------------------------
 function inbox<T extends { id: string; createdAt: string; read?: boolean }>(name: string) {
+  const fromDoc = (d: Document) => {
+    const { _id, ...rest } = d;
+    return { ...rest, id: _id as unknown as string } as unknown as T;
+  };
   return {
-    list: async () =>
-      (await readJson<T[]>(name, () => [])).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    add: (item: Omit<T, "id" | "createdAt" | "read">) =>
-      mutate<T[], void>(name, () => [], (all) => {
-        all.unshift({ ...item, id: randomUUID(), createdAt: new Date().toISOString(), read: false } as unknown as T);
-        if (all.length > 2000) all.length = 2000;
-      }),
-    setRead: (id: string, read: boolean) =>
-      mutate<T[], void>(name, () => [], (all) => {
-        const x = all.find((i) => i.id === id);
-        if (x) x.read = read;
-      }),
-    remove: (id: string) =>
-      mutate<T[], void>(name, () => [], (all) => {
-        const i = all.findIndex((x) => x.id === id);
-        if (i >= 0) all.splice(i, 1);
-      }),
+    async list(): Promise<T[]> {
+      return (await (await col(name)).find().sort({ createdAt: -1 }).limit(2000).toArray()).map(fromDoc);
+    },
+    async add(item: Omit<T, "id" | "createdAt" | "read">) {
+      await (await col(name)).insertOne({
+        ...item,
+        _id: randomUUID() as never,
+        createdAt: new Date().toISOString(),
+        read: false,
+      });
+    },
+    async setRead(id: string, read: boolean) {
+      await (await col(name)).updateOne({ _id: id as never }, { $set: { read } });
+    },
+    async remove(id: string) {
+      await (await col(name)).deleteOne({ _id: id as never });
+    },
+    async markAllRead() {
+      await (await col(name)).updateMany({ read: false }, { $set: { read: true } });
+    },
   };
 }
 
@@ -126,16 +153,20 @@ export const inquiriesStore = inbox<Inquiry>("inquiries");
 export const applicationsStore = inbox<Application>("applications");
 
 export const subscribersStore = {
-  list: () => readJson<Subscriber[]>("subscribers", () => []),
-  add: (email: string) =>
-    mutate<Subscriber[], boolean>("subscribers", () => [], (all) => {
-      if (all.some((s) => s.email.toLowerCase() === email.toLowerCase())) return false;
-      all.unshift({ id: randomUUID(), createdAt: new Date().toISOString(), email });
-      return true;
-    }),
-  remove: (id: string) =>
-    mutate<Subscriber[], void>("subscribers", () => [], (all) => {
-      const i = all.findIndex((x) => x.id === id);
-      if (i >= 0) all.splice(i, 1);
-    }),
+  async list(): Promise<Subscriber[]> {
+    const docs = await (await col("subscribers")).find().sort({ createdAt: -1 }).toArray();
+    return docs.map((d) => ({ id: d._id as unknown as string, createdAt: d.createdAt, email: d.email }));
+  },
+  /** Returns false when the address is already subscribed. */
+  async add(email: string): Promise<boolean> {
+    const res = await (await col("subscribers")).updateOne(
+      { email: email.toLowerCase() },
+      { $setOnInsert: { _id: randomUUID() as never, email: email.toLowerCase(), createdAt: new Date().toISOString() } },
+      { upsert: true },
+    );
+    return res.upsertedCount === 1;
+  },
+  async remove(id: string) {
+    await (await col("subscribers")).deleteOne({ _id: id as never });
+  },
 };

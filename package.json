@@ -7,9 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "theme:dark": "node scripts/gen-dark-theme.mjs"
+    "theme:dark": "node scripts/gen-dark-theme.mjs",
+    "admin:set": "node --env-file=.env.local scripts/admin-set.mjs"
   },
   "dependencies": {
+    "mongodb": "^7.9.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

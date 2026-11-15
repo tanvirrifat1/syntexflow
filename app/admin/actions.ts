@@ -6,6 +6,7 @@ import type { Job } from "../data/jobs";
 import { blogFilters, type Post } from "../data/posts";
 import { filters as projectFilters, type Filter, type Project } from "../data/projects";
 import type { Settings } from "../data/settings";
+import type { Member } from "../data/team";
 import { checkCredentials, createSession, destroySession, requireAdmin } from "../lib/auth";
 import { parseBody } from "../lib/blocks";
 import {
@@ -16,6 +17,7 @@ import {
   projectsStore,
   saveSettings,
   subscribersStore,
+  teamStore,
 } from "../lib/store";
 import { deleteImage, saveImage } from "../lib/uploads";
 import { lines, slugify } from "../lib/util";
@@ -33,7 +35,7 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
   const email = str(fd, "email", 200);
   const res = await checkCredentials(email, String(fd.get("password") ?? ""));
   if (!res.ok) return { error: res.error, email }; // keep the email so only the password has to be retyped
-  await createSession();
+  await createSession(res.id);
   redirect("/admin");
 }
 
@@ -236,6 +238,52 @@ export async function deleteJob(fd: FormData) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// team members (About page)
+// ---------------------------------------------------------------------------------------------------------------
+export async function saveMember(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const editing = str(fd, "slug", 120);
+  const existing = editing ? await teamStore.get(editing) : undefined;
+  if (editing && !existing) return { error: "That team member no longer exists." };
+
+  const name = str(fd, "name", 80);
+  const role = str(fd, "role", 100);
+  if (!name || !role) return { error: "Name and role are required." };
+
+  const image = await resolveImage(fd, existing?.img);
+  if ("error" in image) return image;
+
+  const n = Number(str(fd, "order", 6));
+  const order = Number.isFinite(n) && n > 0 ? Math.min(n, 9999) : ((await teamStore.list()).length + 1);
+
+  const member: Member = {
+    slug: existing?.slug ?? (await uniqueSlug(name, (s) => teamStore.get(s))),
+    name,
+    role,
+    bio: str(fd, "bio", 400),
+    skills: str(fd, "skills", 300).split(",").map((t) => t.trim()).filter(Boolean).slice(0, 8),
+    img: image.img,
+    order,
+    published: flag(fd, "published"),
+  };
+  await teamStore.save(member, order);
+  updateTag("team");
+  redirect("/admin/team");
+}
+
+export async function deleteMember(fd: FormData) {
+  await requireAdmin();
+  const slug = str(fd, "slug", 120);
+  const m = await teamStore.get(slug);
+  if (m) {
+    await teamStore.remove(slug);
+    await deleteImage(m.img);
+    updateTag("team");
+  }
+  redirect("/admin/team");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // site settings
 // ---------------------------------------------------------------------------------------------------------------
 export async function saveSettingsAction(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -266,22 +314,40 @@ export async function saveSettingsAction(_prev: FormState, fd: FormData): Promis
 // inbox
 // ---------------------------------------------------------------------------------------------------------------
 type Kind = "inquiry" | "application" | "subscriber";
+const SECTION: Record<Kind, string> = {
+  inquiry: "/admin/contacts",
+  application: "/admin/applications",
+  subscriber: "/admin/subscribers",
+};
+const kindOf = (fd: FormData): Kind => {
+  const k = str(fd, "kind", 20);
+  return k === "application" || k === "subscriber" ? k : "inquiry";
+};
 
 export async function setRead(fd: FormData) {
   await requireAdmin();
   const id = str(fd, "id", 80);
   const read = str(fd, "read", 5) === "true";
-  if (str(fd, "kind", 20) === "inquiry") await inquiriesStore.setRead(id, read);
-  else if (str(fd, "kind", 20) === "application") await applicationsStore.setRead(id, read);
-  redirect("/admin/inbox");
+  const kind = kindOf(fd);
+  if (kind === "inquiry") await inquiriesStore.setRead(id, read);
+  else if (kind === "application") await applicationsStore.setRead(id, read);
+  redirect(SECTION[kind]);
+}
+
+export async function markAllRead(fd: FormData) {
+  await requireAdmin();
+  const kind = kindOf(fd);
+  if (kind === "inquiry") await inquiriesStore.markAllRead();
+  else if (kind === "application") await applicationsStore.markAllRead();
+  redirect(SECTION[kind]);
 }
 
 export async function deleteInbox(fd: FormData) {
   await requireAdmin();
   const id = str(fd, "id", 80);
-  const kind = str(fd, "kind", 20) as Kind;
+  const kind = kindOf(fd);
   if (kind === "inquiry") await inquiriesStore.remove(id);
   else if (kind === "application") await applicationsStore.remove(id);
-  else if (kind === "subscriber") await subscribersStore.remove(id);
-  redirect("/admin/inbox");
+  else await subscribersStore.remove(id);
+  redirect(SECTION[kind]);
 }

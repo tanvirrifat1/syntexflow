@@ -225,24 +225,6 @@ export default function ContactView({ settings, initialService }: { settings: Se
           </div>
 
           <div className="flex flex-col gap-6">
-            <div className="theme-fixed relative overflow-hidden rounded-2xl bg-[#050b18] p-6 shadow-[0_20px_40px_rgba(15,23,43,0.2)]">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -right-12 -top-16 size-48 rounded-full bg-[rgba(0,102,255,0.3)] blur-[70px]"
-              />
-              <h2 className="relative font-outfit text-xl font-bold leading-7 text-white">Prefer a live video call?</h2>
-              <p className="relative pt-2 text-xs leading-5 text-[#90a1b9]">
-                Book a free 30-minute session with a senior architect to scope your idea and get honest technical advice.
-              </p>
-              <Link
-                href="#inquiry"
-                className="relative mt-5 flex h-11 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-bold text-white transition-colors hover:bg-[#0052cc]"
-              >
-                Schedule 30-Min Call
-                <Icon src="hero/arrow.svg" size={16} />
-              </Link>
-            </div>
-
             <div className="rounded-2xl border-[0.8px] border-[#e2e8f0] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
               <h2 className={label}>Direct contact channels</h2>
               <ul className="flex flex-col gap-3 pt-4">

@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const items = [
+const items: { href: string; label: string; exact?: boolean; badge?: "contacts" | "applications" }[] = [
   { href: "/admin", label: "Overview", exact: true },
   { href: "/admin/projects", label: "Projects" },
   { href: "/admin/posts", label: "Blog posts" },
   { href: "/admin/jobs", label: "Careers" },
-  { href: "/admin/inbox", label: "Inbox" },
+  { href: "/admin/team", label: "Team" },
+  { href: "/admin/contacts", label: "Contact messages", badge: "contacts" },
+  { href: "/admin/applications", label: "Applications", badge: "applications" },
+  { href: "/admin/subscribers", label: "Subscribers" },
   { href: "/admin/settings", label: "Settings" },
 ];
 
-export default function AdminNav({ unread }: { unread: number }) {
+export default function AdminNav({ unread }: { unread: { contacts: number; applications: number } }) {
   const path = usePathname();
   return (
     <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto lg:flex-col">
@@ -28,8 +31,8 @@ export default function AdminNav({ unread }: { unread: number }) {
             }`}
           >
             {i.label}
-            {i.href === "/admin/inbox" && unread > 0 && (
-              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold leading-4 text-brand">{unread}</span>
+            {i.badge && unread[i.badge] > 0 && (
+              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold leading-4 text-brand">{unread[i.badge]}</span>
             )}
           </Link>
         );

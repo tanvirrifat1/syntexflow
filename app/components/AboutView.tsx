@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import { initialsOf, type Member } from "../data/team";
 import { Blue, Icon } from "./ui";
 
 const standards = [
@@ -24,38 +26,6 @@ const standards = [
   },
 ];
 
-// Names and roles are read from the design screenshot; bios and skills are placeholder copy.
-const team = [
-  {
-    name: "Md. Amdadul Hoque",
-    role: "Founder & Lead Architect",
-    initials: "AH",
-    bio: "Leads architecture for AI and platform engagements, with a focus on production reliability.",
-    skills: ["AI Systems", "Architecture", "Cloud"],
-  },
-  {
-    name: "K. K. Rahman",
-    role: "Principal Web Engineer",
-    initials: "KR",
-    bio: "Builds high-performance web platforms and owns our front-end engineering standards.",
-    skills: ["Next.js", "React", "Node.js"],
-  },
-  {
-    name: "Tanvir Ahmed",
-    role: "DevOps & Cloud Engineer",
-    initials: "TA",
-    bio: "Designs the pipelines and infrastructure that keep client products fast, secure and observable.",
-    skills: ["Kubernetes", "AWS", "CI/CD"],
-  },
-  {
-    name: "Farhan Kabir",
-    role: "Senior ML Engineer",
-    initials: "FK",
-    bio: "Takes models from prototype to production with evaluation, monitoring and guardrails.",
-    skills: ["LLMs", "RAG", "MLOps"],
-  },
-];
-
 const code = `const engagement = {
   team:      "senior-only",
   cadence:   "weekly demos",
@@ -70,7 +40,7 @@ export async function ship(scope) {
   return deploy(plan, { zeroDowntime: true });
 }`;
 
-export default function AboutView() {
+export default function AboutView({ team }: { team: Member[] }) {
   return (
     <>
       {/* hero */}
@@ -179,34 +149,44 @@ export default function AboutView() {
               The people who architect, build and ship your product, from the first call to launch day.
             </p>
           </div>
-          <ul className="grid gap-5 pt-10 sm:grid-cols-2 lg:grid-cols-4">
-            {team.map((m) => (
-              <li
-                key={m.name}
-                className="flex flex-col items-center rounded-2xl border-[0.8px] border-[#e2e8f0] bg-white p-6 text-center shadow-[0_1px_1px_rgba(0,0,0,0.05)]"
-              >
-                <span
-                  aria-hidden
-                  className="flex size-20 items-center justify-center rounded-full bg-linear-to-br from-brand to-[#00c2ff] font-outfit text-xl font-extrabold text-white shadow-[0_8px_16px_rgba(0,102,255,0.25)]"
+          {team.length > 0 && (
+            <ul className="grid gap-5 pt-10 sm:grid-cols-2 lg:grid-cols-4">
+              {team.map((m) => (
+                <li
+                  key={m.slug}
+                  className="flex flex-col items-center rounded-2xl border-[0.8px] border-[#e2e8f0] bg-white p-6 text-center shadow-[0_1px_1px_rgba(0,0,0,0.05)]"
                 >
-                  {m.initials}
-                </span>
-                <h3 className="pt-4 font-outfit text-base font-bold leading-6 text-[#0f172b]">{m.name}</h3>
-                <p className="text-xs font-semibold leading-4 text-brand">{m.role}</p>
-                <p className="pt-3 text-xs leading-[19.5px] text-[#45556c]">{m.bio}</p>
-                <ul className="flex flex-wrap justify-center gap-1.5 pt-4">
-                  {m.skills.map((s) => (
-                    <li
-                      key={s}
-                      className="rounded border-[0.8px] border-[#e2e8f0] bg-[#f8fafc] px-2 py-0.5 font-mono text-[10px] leading-4 text-[#314158]"
+                  {m.img ? (
+                    <span className="relative block size-20 overflow-hidden rounded-full shadow-[0_8px_16px_rgba(0,102,255,0.25)]">
+                      <Image src={m.img} alt={m.name} fill sizes="80px" unoptimized className="object-cover" />
+                    </span>
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="flex size-20 items-center justify-center rounded-full bg-linear-to-br from-brand to-[#00c2ff] font-outfit text-xl font-extrabold text-white shadow-[0_8px_16px_rgba(0,102,255,0.25)]"
                     >
-                      {s}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
+                      {initialsOf(m.name)}
+                    </span>
+                  )}
+                  <h3 className="pt-4 font-outfit text-base font-bold leading-6 text-[#0f172b]">{m.name}</h3>
+                  <p className="text-xs font-semibold leading-4 text-brand">{m.role}</p>
+                  {m.bio && <p className="pt-3 text-xs leading-[19.5px] text-[#45556c]">{m.bio}</p>}
+                  {m.skills.length > 0 && (
+                    <ul className="flex flex-wrap justify-center gap-1.5 pt-4">
+                      {m.skills.map((s) => (
+                        <li
+                          key={s}
+                          className="rounded border-[0.8px] border-[#e2e8f0] bg-[#f8fafc] px-2 py-0.5 font-mono text-[10px] leading-4 text-[#314158]"
+                        >
+                          {s}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 

@@ -4,7 +4,8 @@ import type { Job } from "../data/jobs";
 import type { Post } from "../data/posts";
 import type { Project } from "../data/projects";
 import type { Settings } from "../data/settings";
-import { getSettings as readSettings, jobsStore, postsStore, projectsStore } from "./store";
+import type { Member } from "../data/team";
+import { getSettings as readSettings, jobsStore, postsStore, projectsStore, teamStore } from "./store";
 
 // Cached readers used by the public site. Each is tagged so dashboard mutations can expire it with updateTag().
 // Only published items are exposed here; drafts are visible solely in the dashboard.
@@ -41,6 +42,12 @@ export async function getJobs(): Promise<Job[]> {
   "use cache";
   cacheTag("jobs");
   return live(await jobsStore.list());
+}
+
+export async function getTeam(): Promise<Member[]> {
+  "use cache";
+  cacheTag("team");
+  return live(await teamStore.list());
 }
 
 export async function getSiteSettings(): Promise<Settings> {

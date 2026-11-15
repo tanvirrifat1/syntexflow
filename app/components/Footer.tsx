@@ -126,7 +126,7 @@ export default async function Footer() {
             <ul className="flex flex-col gap-3 pt-4">
               {services.map((l) => (
                 <li key={l}>
-                  <Link href="/#services" className={linkCls}>
+                  <Link href="/services" className={linkCls}>
                     {l}
                   </Link>
                 </li>

@@ -2,104 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { services } from "../data/services";
 import { Badge, Blue, Icon, Section } from "./ui";
-
-type Service = {
-  id: string;
-  label: string;
-  icon: string;
-  tagline: string;
-  intro: string;
-  points: string[];
-  tech: string[];
-  sprint: string;
-};
-
-// Web Development is taken verbatim from the Figma frame. The other tabs share the same layout in the design,
-// but only this one was drawn, so their copy below is placeholder text to be replaced with the real content.
-const services: Service[] = [
-  {
-    id: "web",
-    label: "Web Development",
-    icon: "web",
-    tagline: "High-performance web platforms and scalable full-stack applications",
-    intro:
-      "We craft production-grade web applications using modern frameworks and best practices. From high-converting landing pages to complex enterprise platforms, every line of code is built for performance, scalability, and long-term maintainability.",
-    points: [
-      "Next.js 15 & React 19 architecture",
-      "Real-time streaming LLM responses & WebSockets",
-      "Sub-second page load times with edge caching",
-      "Enterprise role-based access control (RBAC)",
-    ],
-    tech: ["React", "Next.js", "TypeScript", "Node.js", "PostgreSQL", "Tailwind CSS", "GraphQL", "Vercel"],
-    sprint: "2 - 6 weeks",
-  },
-  {
-    id: "app",
-    label: "App Development",
-    icon: "app",
-    tagline: "Native-quality mobile apps for iOS and Android",
-    intro:
-      "We ship fast, reliable mobile products from a single codebase, with the polish and performance users expect from native apps.",
-    points: ["Cross-platform with React Native & Flutter", "Offline-first data sync", "Push notifications & deep links", "App Store & Play Store launch support"],
-    tech: ["React Native", "Flutter", "Swift", "Kotlin", "Firebase", "TypeScript"],
-    sprint: "4 - 8 weeks",
-  },
-  {
-    id: "devops",
-    label: "DevOps & Cloud",
-    icon: "cloud",
-    tagline: "Resilient infrastructure and automated delivery pipelines",
-    intro:
-      "We design cloud architectures and CI/CD pipelines that keep releases fast, observable and secure as you scale.",
-    points: ["Infrastructure as code", "Zero-downtime deployments", "Monitoring, logging & alerting", "Cost-optimised cloud footprint"],
-    tech: ["AWS", "GCP", "Docker", "Kubernetes", "Terraform", "GitHub Actions"],
-    sprint: "2 - 4 weeks",
-  },
-  {
-    id: "design",
-    label: "UI/UX Design",
-    icon: "design",
-    tagline: "Research-driven interfaces that convert",
-    intro:
-      "From discovery to design systems, we create interfaces that are clear, accessible and ready for engineering hand-off.",
-    points: ["User research & journey mapping", "Interactive prototypes", "Design systems & component libraries", "Accessibility-first design"],
-    tech: ["Figma", "FigJam", "Storybook", "Lottie"],
-    sprint: "1 - 3 weeks",
-  },
-  {
-    id: "lms",
-    label: "LMS & Integrations",
-    icon: "lms",
-    tagline: "Learning platforms and enterprise integrations",
-    intro:
-      "We build learning management systems and connect them with the tools your organisation already relies on.",
-    points: ["SCORM / xAPI compliant content", "SSO & HRIS integrations", "Progress analytics & certification", "Scalable video delivery"],
-    tech: ["SCORM", "xAPI", "OAuth", "REST", "Webhooks"],
-    sprint: "4 - 8 weeks",
-  },
-  {
-    id: "qa",
-    label: "QA & Automation",
-    icon: "qa",
-    tagline: "Quality built into every sprint",
-    intro: "Automated test suites and release gates that catch regressions before your users do.",
-    points: ["End-to-end & API test automation", "Performance & load testing", "CI-integrated quality gates", "Security & dependency scanning"],
-    tech: ["Playwright", "Cypress", "Jest", "k6", "SonarQube"],
-    sprint: "1 - 2 weeks",
-  },
-  {
-    id: "ai",
-    label: "AI & Machine Learning",
-    icon: "ai",
-    tagline: "Production AI that is accurate, explainable and cost-efficient",
-    intro:
-      "We take models from prototype to production with evaluation, monitoring and guardrails built in from day one.",
-    points: ["LLM apps, RAG and agents", "Evaluation & guardrail pipelines", "MLOps with drift monitoring", "Cost & latency optimisation"],
-    tech: ["Python", "PyTorch", "LangChain", "OpenAI", "Pinecone", "MLflow"],
-    sprint: "3 - 8 weeks",
-  },
-];
 
 export default function FullStack() {
   const [active, setActive] = useState(services[0].id);
@@ -220,7 +124,7 @@ export default function FullStack() {
           </div>
 
           <Link
-            href="/projects"
+            href="/services"
             className="flex items-center gap-2 rounded-full border-[0.8px] border-[#e2e8f0] bg-white px-6 py-2.5 shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:border-brand"
           >
             <span className="text-sm font-bold leading-5 text-[#1d293d]">Explore All Services</span>

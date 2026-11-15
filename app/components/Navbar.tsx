@@ -5,7 +5,7 @@ import { Icon } from './ui';
 
 const links: { label: string; href: string; chevron?: boolean }[] = [
   { label: 'Home', href: '/' },
-  { label: 'Services', href: '/#services', chevron: true },
+  { label: 'Services', href: '/services', chevron: true },
   { label: 'Projects', href: '/projects' },
   { label: 'Careers', href: '/careers' },
   { label: 'Blog', href: '/blog' },

@@ -1,8 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { UPLOAD_DIR } from "./store";
+import { Binary, type Document } from "mongodb";
+import { db } from "./db";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -16,22 +15,28 @@ function sniff(b: Buffer): "jpg" | "png" | "webp" | "gif" | null {
 }
 
 export const SAFE_NAME = /^[a-f0-9-]{36}\.(jpg|png|webp|gif)$/;
+const files = async () => (await db()).collection<Document>("sf_uploads");
 
-/** Returns the public URL of the saved image, or an error message. */
+/** Images live in the `uploads` collection (5MB max each) and are served by /uploads/[name]. */
 export async function saveImage(file: File): Promise<{ url: string } | { error: string }> {
   if (file.size > MAX_BYTES) return { error: "Image is larger than 5MB." };
   const buf = Buffer.from(await file.arrayBuffer());
   const ext = sniff(buf);
   if (!ext) return { error: "Only JPG, PNG, WebP or GIF images are allowed." };
   const name = `${randomUUID()}.${ext}`;
-  await fs.mkdir(UPLOAD_DIR, { recursive: true });
-  await fs.writeFile(path.join(UPLOAD_DIR, name), buf);
+  await (await files()).insertOne({ _id: name as never, ext, data: new Binary(buf), createdAt: new Date() });
   return { url: `/uploads/${name}` };
+}
+
+export async function readImage(name: string): Promise<{ ext: string; data: Buffer } | null> {
+  if (!SAFE_NAME.test(name)) return null;
+  const doc = await (await files()).findOne({ _id: name as never });
+  return doc ? { ext: doc.ext as string, data: Buffer.from((doc.data as Binary).buffer) } : null;
 }
 
 /** Delete a previously uploaded image. Ignores anything that isn't one of our own upload URLs. */
 export async function deleteImage(url?: string) {
   const name = url?.startsWith("/uploads/") ? url.slice("/uploads/".length) : "";
   if (!SAFE_NAME.test(name)) return;
-  await fs.rm(path.join(UPLOAD_DIR, name), { force: true });
+  await (await files()).deleteOne({ _id: name as never });
 }

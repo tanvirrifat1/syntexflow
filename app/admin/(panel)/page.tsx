@@ -31,19 +31,15 @@ export default async function Overview() {
     { label: "Projects", value: projects.length, sub: `${live(projects)} live`, href: "/admin/projects" },
     { label: "Blog posts", value: posts.length, sub: `${live(posts)} live`, href: "/admin/posts" },
     { label: "Open roles", value: jobs.length, sub: `${live(jobs)} live`, href: "/admin/jobs" },
-    {
-      label: "Inbox",
-      value: inquiries.filter((i) => !i.read).length + applications.filter((i) => !i.read).length,
-      sub: "unread",
-      href: "/admin/inbox",
-    },
-    { label: "Subscribers", value: subscribers.length, sub: "newsletter", href: "/admin/inbox" },
+    { label: "Contact messages", value: inquiries.length, sub: `${inquiries.filter((i) => !i.read).length} unread`, href: "/admin/contacts" },
+    { label: "Applications", value: applications.length, sub: `${applications.filter((i) => !i.read).length} unread`, href: "/admin/applications" },
+    { label: "Subscribers", value: subscribers.length, sub: "newsletter", href: "/admin/subscribers" },
   ];
 
   return (
     <>
       <PageHeader title="Overview" sub="Everything on the website, in one place." />
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {stats.map((s) => (
           <li key={s.label}>
             <Link href={s.href} className="block h-full">
@@ -65,7 +61,7 @@ export default async function Overview() {
 
       <div className="grid gap-6 pt-8 lg:grid-cols-2">
         <Card>
-          <h2 className="font-outfit text-base font-bold text-[#0f172b]">Latest enquiries</h2>
+          <h2 className="flex items-center justify-between font-outfit text-base font-bold text-[#0f172b]">Latest contact messages <Link href="/admin/contacts" className="text-xs text-brand">View all</Link></h2>
           <ul className="flex flex-col divide-y-[0.8px] divide-[#f1f5f9] pt-3">
             {inquiries.slice(0, 5).map((i) => (
               <li key={i.id} className="py-2.5 text-sm">
@@ -83,7 +79,7 @@ export default async function Overview() {
           </ul>
         </Card>
         <Card>
-          <h2 className="font-outfit text-base font-bold text-[#0f172b]">Latest applications</h2>
+          <h2 className="flex items-center justify-between font-outfit text-base font-bold text-[#0f172b]">Latest applications <Link href="/admin/applications" className="text-xs text-brand">View all</Link></h2>
           <ul className="flex flex-col divide-y-[0.8px] divide-[#f1f5f9] pt-3">
             {applications.slice(0, 5).map((a) => (
               <li key={a.id} className="py-2.5 text-sm">
