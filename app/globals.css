@@ -1,26 +1,50 @@
 @import "tailwindcss";
+@import "./theme-dark.css";
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0f172b;
+  --brand: #0066ff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-brand: var(--brand);
+  --font-outfit: var(--font-outfit), system-ui, sans-serif;
+  --font-jakarta: var(--font-jakarta), system-ui, sans-serif;
+  --font-playfair: var(--font-playfair), Georgia, serif;
+  --font-mono: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* The small floating diamonds around the hero */
+.diamond {
+  position: absolute;
+  rotate: 45deg;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.floaty { animation: floaty 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .floaty { animation: none; }
+}
+
+/* Always-dark panels get a hairline in dark mode so they stay distinct from the page. */
+html.dark .theme-fixed.rounded-3xl,
+html.dark .theme-fixed.rounded-2xl {
+  outline: 1px solid #1f2d47;
 }
